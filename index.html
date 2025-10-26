@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Astha — Terminal</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #020409;
+    --text: #b7ffb2;
+    --muted: #6b6f76;
+    --accent: #7efc9b;
+    --red: #ff7b7b;
+  }
+  html,body { height:100%; margin:0; font-family: 'Source Code Pro', monospace; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+  .wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; box-sizing:border-box; }
+  .terminal {
+    width:100%; max-width:920px; background:linear-gradient(180deg, rgba(0,0,0,0.58), rgba(6,10,12,0.6)); border-radius:12px; box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+    padding:18px; border:1px solid rgba(255,255,255,0.03);
+  }
+  .bar { display:flex; gap:8px; align-items:center; padding:8px 10px; }
+  .dot { width:12px; height:12px; border-radius:50%; opacity:0.95; }
+  .dot.red { background:#ff5f56; } .dot.yellow { background:#ffbd2e; } .dot.green { background:#27c93f; }
+  .screen { padding:18px; background:linear-gradient(180deg, rgba(2,6,8,0.05), rgba(0,0,0,0)); border-radius:8px; min-height:320px; box-sizing:border-box; overflow:hidden; position:relative; }
+  .line { white-space:pre-wrap; font-size:15px; line-height:1.45; color:var(--text); }
+  .prompt { color:var(--accent); margin-right:6px; display:inline-block; }
+  .cursor { display:inline-block; width:10px; height:18px; background:var(--text); margin-left:4px; vertical-align:middle; animation: blink 1s steps(2,start) infinite; }
+  @keyframes blink { 0% { opacity:1 } 49%{ opacity:1 } 50% { opacity:0 } 100%{ opacity:0 } }
+
+  .controls { display:flex; gap:10px; padding:16px 10px 6px; align-items:center; }
+  .btn { background:transparent; color:var(--text); border:1px solid rgba(255,255,255,0.06); padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; }
+  .btn.primary { background:var(--accent); color:#001; border:none; box-shadow:0 8px 24px rgba(34,139,34,0.06); }
+  .small { font-size:13px; color:var(--muted); margin-left:auto; }
+
+  /* final confession styling */
+  .confession { margin-top:14px; padding:12px; background: linear-gradient(90deg, rgba(126,252,155,0.06), rgba(255,255,255,0.02)); border-radius:8px; border:1px solid rgba(126,252,155,0.08); color:var(--accent); font-weight:600; }
+
+  @media (max-width:520px){
+    .screen { min-height:260px; padding:12px; }
+    .line { font-size:14px }
+    .cursor{ height:16px }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="terminal" role="main" aria-labelledby="title">
+      <div class="bar" aria-hidden>
+        <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+        <div style="margin-left:12px;font-size:13px;color:var(--muted)"><strong id="title">SYSTEM: LoveOS v0.1</strong></div>
+      </div>
+
+      <div class="screen" id="screen" aria-live="polite" aria-atomic="true">
+        <!-- typed lines will appear here -->
+        <div id="lines"></div>
+        <div id="typing" class="line" style="margin-top:6px;">
+          <span class="prompt">$</span><span id="current"></span><span class="cursor" id="cursor"></span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="runBtn">Run terminal ▶</button>
+        <button class="btn" id="clearBtn">Clear</button>
+        <div class="small">Tip: let her watch — don’t reveal it yet 😉</div>
+      </div>
+
+      <div id="confessionBox" class="confession" aria-hidden="true" style="display:none;">
+        <div style="font-size:15px">Access granted — <strong>Astha</strong>'s smile decrypted.</div>
+        <div style="margin-top:8px;color:#ccefd2">Saurish says: "Astha, I messed up. I'm sorry. I love you — always." 💘</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // Customize messages here
+  const messages = [
+    { t: "init: booting LoveOS kernel...", p: 700 },
+    { t: "init: loading heart modules [████████░░] 85%", p: 600 },
+    { t: "scan: scanning Astha's heart for errors...", p: 900 },
+    { t: "scan: errors found: [1] careless words", p: 700 },
+    { t: "patch: applying apology-patch --level=maximum", p: 900 },
+    { t: "decrypt: smile.jpg -> [unlocking…]", p: 800 },
+    { t: "connecting to feelings-network...", p: 600 },
+    { t: "uploading promises.tar.gz -> /astha/forgive_me", p: 900 },
+    { t: "Hacking into Astha's heart... (ethical mode: ON)", p: 900 },
+    { t: "Access grant sequence initiated...", p: 700 },
+    { t: "ACCESS GRANTED ✅", p: 400, strong:true },
+    { t: "Astha — you have been loved. Always.", p: 1000, final:true }
+  ];
+
+  // elements
+  const runBtn = document.getElementById('runBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const linesEl = document.getElementById('lines');
+  const currentEl = document.getElementById('current');
+  const cursor = document.getElementById('cursor');
+  const confessionBox = document.getElementById('confessionBox');
+
+  let running = false;
+  let abort = false;
+
+  function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+  // type a single string with human-like speed
+  async function typeString(str, {min=18, max=40, jitter=30, element=currentEl} = {}) {
+    element.textContent = '';
+    for (let i=0;i<str.length;i++){
+      if(abort) return false;
+      // type char
+      element.textContent += str[i];
+      // variable delay (simulate thinking)
+      let t = min + Math.random()*(max-min);
+      // if punctuation, pause longer
+      if (str[i] === '.' || str[i] === ',' || str[i] === '-' || str[i] === ':' ) t += jitter;
+      await sleep(t);
+    }
+    return true;
+  }
+
+  async function runSequence(){
+    if(running) return;
+    running = true;
+    abort = false;
+    confessionBox.style.display = 'none';
+    linesEl.innerHTML = ''; // clear previous lines only when running
+    runBtn.textContent = 'Running...';
+    runBtn.disabled = true;
+
+    for (let i=0;i<messages.length;i++){
+      const msg = messages[i];
+      // type it
+      const ok = await typeString(msg.t, {min:12, max:36, jitter:220});
+      if(!ok) break;
+      // after typed, move it into the history
+      const newLine = document.createElement('div');
+      newLine.className = 'line';
+      if(msg.strong) newLine.style.color = 'var(--accent)';
+      newLine.textContent = '$ ' + msg.t;
+      linesEl.appendChild(newLine);
+      // small auto-scroll
+      window.requestAnimationFrame(()=> {
+        const screen = document.getElementById('screen');
+        screen.scrollTop = screen.scrollHeight;
+      });
+      currentEl.textContent = ''; // clear typing line
+      // special final action
+      if(msg.final){
+        // show confession area after pause
+        await sleep(msg.p || 800);
+        confessionBox.style.display = 'block';
+        confessionBox.setAttribute('aria-hidden','false');
+        // small pulse on confession
+        confessionBox.animate([{ transform:'scale(1)' }, { transform:'scale(1.02)' }, { transform:'scale(1)' }], { duration:800 });
+      } else {
+        await sleep(msg.p || 500);
+      }
+    }
+
+    runBtn.disabled = false;
+    runBtn.textContent = 'Run terminal ▶';
+    running = false;
+  }
+
+  // clear
+  clearBtn.addEventListener('click', ()=>{
+    abort = true;
+    running = false;
+    linesEl.innerHTML = '';
+    currentEl.textContent = '';
+    confessionBox.style.display = 'none';
+  });
+
+  runBtn.addEventListener('click', ()=>{
+    abort = false;
+    runSequence();
+  });
+
+  // small keyboard "fast mode" (optional)
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'r' || e.key === 'R'){ runBtn.click(); }
+    if(e.key === 'c' || e.key === 'C'){ clearBtn.click(); }
+  });
+
+  // Auto-run once when page opens (optional)
+  // setTimeout(()=> runBtn.click(), 700); // uncomment to autoplay
+
+})();
+</script>
+</body>
+</html>
